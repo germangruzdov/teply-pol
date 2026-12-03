@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Рассчитайте шаг нагревательного кабеля и сохраните схему укладки тёплого пола.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-t9GdTwmVxiplLhQgQw1uYc15/BDlBx8o6IzwHWZP9h4='; style-src 'sha256-stLpCrbsyxnvZgKTum9nWZUK2eWsMYhqyT4tTnQ6mp4='; img-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3Kok+TjUTVxj5LwrxWA8pzsKlXbsI1vbonGN9CTs/3Y='; style-src 'sha256-/6VyJoWpPABILJOBTRzNqIzcjh6xz2uUvvrir3QasPc='; img-src data: blob:; base-uri 'none'; form-action 'none'">
   <title>Тёплый пол · Калькулятор укладки</title>
   <style>:root {
   color-scheme: light;
@@ -90,6 +90,22 @@ h3 { font-size: .98rem; }
 .detail dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; margin: 7px 0; }
 .detail dl div { display: flex; justify-content: space-between; gap: 3px 8px; flex-wrap: wrap; border-bottom: 1px solid #edf2f8; padding-bottom: 4px; }
 .detail dt { font-size: .87rem; color: var(--muted); }
+.marking { margin-top: 15px; border-top: 1px solid #e1eaf4; padding-top: 15px; }
+.marking h3 { font-size: 1.12rem; }
+.marking h4 { margin: 11px 0 0; font-size: .94rem; }
+.wall-gaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 7px; margin: 8px 0 14px; }
+.wall-gaps > div { background: #eaf5f3; color: #196056; border: 1px solid #d5eae5; border-radius: 8px; padding: 6px 9px; }
+.wall-gaps dt { font-size: .85rem; }
+.wall-gaps dd { font-weight: 700; font-variant-numeric: tabular-nums; margin: 0; }
+.run-reference { max-width: 62ch; }
+.run-scroll { max-height: 360px; overflow: auto; margin-top: 8px; border: 1px solid var(--line); border-radius: 9px; }
+.run-scroll:focus-visible { outline: 2px solid #286399; outline-offset: 2px; }
+.run-scroll table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.run-scroll th, .run-scroll td { text-align: right; padding: 6px 10px; white-space: nowrap; }
+.run-scroll thead th { position: sticky; top: 0; background: #eaf2fc; color: var(--navy); box-shadow: 0 1px var(--line); z-index: 1; }
+.run-scroll tbody tr:nth-child(even) { background: #f5f8fc; }
+.run-scroll tbody th { color: #244b76; }
+.run-scroll tbody td:last-child { color: var(--navy); font-weight: 650; }
 .detail dd { font-size: .9rem; font-weight: 650; }
 .status, .error { border-radius: 8px; padding: 8px 11px; font-size: .9rem; margin-bottom: 10px; }
 .status { background: #eaf3ff; color: #294c76; }
@@ -107,6 +123,7 @@ h3 { font-size: .98rem; }
   .metric { padding: 8px 6px; }
   .result-head h2 { font-size: 1.15rem; }
   .secondary { padding-inline: 8px; }
+  .run-scroll th, .run-scroll td { padding-inline: 6px; }
 }
 </style>
 </head>
@@ -201,6 +218,22 @@ h3 { font-size: .98rem; }
           </dl>
           <p class="hint" id="formula"></p>
         </div>
+        <section class="marking" id="marking" aria-labelledby="marking-title" hidden>
+          <h3 id="marking-title">Размеры для разметки</h3>
+          <h4>Фактические отступы от стен</h4>
+          <p class="hint">Минимальное расстояние от каждой стены до оси кабеля, с учётом петель.</p>
+          <dl id="wall-gaps" class="wall-gaps"></dl>
+          <h4 id="runs-title">Прямые участки, см</h4>
+          <p class="hint run-reference" id="run-reference"></p>
+          <div class="run-scroll" tabindex="0" role="region" aria-labelledby="runs-title">
+            <table aria-describedby="run-reference">
+              <thead>
+                <tr><th scope="col">№</th><th scope="col">Ось</th><th scope="col" id="near-label">Нижний торец</th><th scope="col" id="far-label">Верхний торец</th><th scope="col">Длина</th></tr>
+              </thead>
+              <tbody id="run-rows"></tbody>
+            </table>
+          </div>
+        </section>
       </section>
     </div>
     <p class="footnote">Для свободной укладки нагревательного кабеля. В полях стоят примерные значения. Перед монтажом сверьте шаг, радиус и отступы с паспортом вашей модели. Нагревательный кабель нельзя укорачивать.</p>
@@ -345,23 +378,94 @@ h3 { font-size: .98rem; }
     return { room, plan: plans[0], reasons: [...new Set(attempts.map(({ reason }) => reason).filter(Boolean))] };
   }
 
-  function trace(plan, move, line, arc) {
-    const { runs, radius } = plan;
-    const last = runs.length - 1;
-    move(runs[0].x, runs[0].top - radius);
-    runs.forEach((run, index) => {
+  function cableRuns(plan) {
+    const last = plan.runs.length - 1;
+    return plan.runs.map((run, index) => {
       const down = index % 2 === 0;
-      const y = down ? run.bottom : run.top;
-      if (index === last) {
-        line(run.x, y + (down ? radius : -radius));
-        return;
-      }
-      line(run.x, y);
-      arc(run.x + radius, y, radius, Math.PI, down ? 0 : 2 * Math.PI, down);
+      const top = index === 0 || (index === last && !down) ? run.top - plan.radius : run.top;
+      const bottom = index === last && down ? run.bottom + plan.radius : run.bottom;
+      return { x: run.x, top, bottom, down };
     });
   }
 
-  return { decimal, solve, trace, MAX_RUNS };
+  function trace(plan, move, line, arc) {
+    const runs = cableRuns(plan);
+    const radius = plan.radius;
+    move(runs[0].x, runs[0].top);
+    runs.forEach(({ x, top, bottom, down }, index) => {
+      const y = down ? bottom : top;
+      line(x, y);
+      if (index < runs.length - 1) arc(x + radius, y, radius, Math.PI, down ? 0 : 2 * Math.PI, down);
+    });
+  }
+
+  function pointToSegment(point, a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const fraction = clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1);
+    return Math.hypot(point.x - a.x - fraction * dx, point.y - a.y - fraction * dy);
+  }
+
+  function straightGap({ x, top, bottom }, a, b) {
+    const start = { x, y: top };
+    const end = { x, y: bottom };
+    // The fitted route lies inside the room, so the two segments cannot cross.
+    return Math.min(pointToSegment(start, a, b), pointToSegment(end, a, b),
+      pointToSegment(a, start, end), pointToSegment(b, start, end));
+  }
+
+  function bendGap({ x, top, bottom, down }, radius, a, b) {
+    const center = { x: x + radius, y: down ? bottom : top };
+    const wallLength = Math.hypot(b.x - a.x, b.y - a.y);
+    const dx = (b.x - a.x) / wallLength;
+    const dy = (b.y - a.y) / wallLength;
+    let best = Math.min(pointToSegment({ x, y: center.y }, a, b),
+      pointToSegment({ x: x + 2 * radius, y: center.y }, a, b));
+    const check = (ox, oy) => {
+      if (down ? oy < -EPS : oy > EPS) return;
+      best = Math.min(best, pointToSegment({ x: center.x + ox, y: center.y + oy }, a, b));
+    };
+
+    // Interior minima occur on a wall normal, on a line-circle intersection,
+    // or at the radial point nearest one of the finite wall's endpoints.
+    check(-dy * radius, dx * radius);
+    check(dy * radius, -dx * radius);
+    const signed = (a.x - center.x) * -dy + (a.y - center.y) * dx;
+    if (Math.abs(signed) <= radius) {
+      const along = Math.sqrt(Math.max(0, radius * radius - signed * signed));
+      check(-dy * signed + dx * along, dx * signed + dy * along);
+      check(-dy * signed - dx * along, dx * signed - dy * along);
+    }
+    for (const endpoint of [a, b]) {
+      const ox = endpoint.x - center.x;
+      const oy = endpoint.y - center.y;
+      const length = Math.hypot(ox, oy);
+      if (length > EPS) check(ox * radius / length, oy * radius / length);
+    }
+    return best;
+  }
+
+  function measurements(room, plan) {
+    const horizontal = plan.direction === 'horizontal';
+    const points = horizontal ? room.vertices.map(({ x, y }) => ({ x: y, y: x })) : room.vertices;
+    const runs = cableRuns(plan);
+    const wallGaps = points.map((a, index) => {
+      const b = points[(index + 1) % points.length];
+      return runs.reduce((minimum, run, runIndex) => {
+        const straight = straightGap(run, a, b);
+        const bend = runIndex < runs.length - 1 ? bendGap(run, plan.radius, a, b) : Infinity;
+        return Math.min(minimum, straight, bend);
+      }, Infinity);
+    });
+    const lines = runs.map(({ x, top, bottom }, index) => ({
+      number: index + 1, axis: x, length: bottom - top, top, bottom,
+      near: horizontal ? top : room.height - bottom,
+      far: horizontal ? bottom : room.height - top
+    }));
+    return { horizontal, wallGaps, lines };
+  }
+
+  return { decimal, solve, trace, measurements, MAX_RUNS };
 })();
 
 (() => {
@@ -381,6 +485,16 @@ h3 { font-size: .98rem; }
     'in-left': 'Отступ слева', 'in-right': 'Отступ справа', 'in-top': 'Отступ от верхней стены',
     'in-bottom': 'Отступ снизу', 'in-slope': 'Отступ от скоса',
     'min-pitch': 'Минимальный шаг', 'max-pitch': 'Максимальный шаг', 'min-radius': 'Минимальный радиус'
+  };
+  const wallLabels = {
+    rect: ['Верхняя', 'Правая', 'Нижняя', 'Левая'],
+    angled: ['Верхняя прямая', 'Скос', 'Правая', 'Нижняя', 'Левая']
+  };
+  const runLabels = {
+    horizontal: { near: 'Левый торец', far: 'Правый торец', nearShort: 'Левый', farShort: 'Правый',
+      reference: 'Ось измеряйте от верхней стены, оба торца — от левой. Линии идут по номерам сверху вниз.' },
+    vertical: { near: 'Нижний торец', far: 'Верхний торец', nearShort: 'Нижний', farShort: 'Верхний',
+      reference: 'Ось измеряйте от левой стены, оба торца — от нижней. Линии идут по номерам слева направо.' }
   };
   let state;
   let pending;
@@ -448,8 +562,41 @@ h3 { font-size: .98rem; }
 
   function text(id, value) { byId(id).textContent = value; }
 
+  function showMeasurements({ spec, plan, measurements }) {
+    const walls = wallLabels[spec.shape];
+    const columns = runLabels[plan.direction];
+    text('run-reference', columns.reference);
+    text('near-label', columns.near);
+    text('far-label', columns.far);
+    const wallItems = measurements.wallGaps.map((gap, index) => {
+      const wrapper = document.createElement('div');
+      const name = document.createElement('dt');
+      const value = document.createElement('dd');
+      name.textContent = walls[index];
+      value.textContent = cm(gap);
+      wrapper.append(name, value);
+      return wrapper;
+    });
+    byId('wall-gaps').replaceChildren(...wallItems);
+    const rows = document.createDocumentFragment();
+    for (const { number, axis, near, far, length } of measurements.lines) {
+      const row = document.createElement('tr');
+      const numberCell = document.createElement('th');
+      numberCell.scope = 'row';
+      numberCell.textContent = number;
+      row.append(numberCell);
+      for (const value of [axis, near, far, length]) {
+        const cell = document.createElement('td');
+        cell.textContent = num(value * 100);
+        row.append(cell);
+      }
+      rows.append(row);
+    }
+    byId('run-rows').replaceChildren(rows);
+  }
+
   function setResult(available) {
-    for (const id of ['metrics', 'key', 'detail']) byId(id).hidden = !available;
+    for (const id of ['metrics', 'key', 'detail', 'marking']) byId(id).hidden = !available;
     byId('diagram-empty').hidden = available;
     exportButton.disabled = !available || exporting;
   }
@@ -480,7 +627,10 @@ h3 { font-size: .98rem; }
       if (result.plan) {
         const { plan } = result;
         const direction = plan.direction === 'vertical' ? 'вдоль длины' : 'вдоль ширины';
-        state = { ...draft, plan };
+        const measurements = FloorGeometry.measurements(result.room, plan);
+        const nextState = { ...draft, plan, measurements };
+        showMeasurements(nextState);
+        state = nextState;
         text('metric-pitch', cm(plan.pitch));
         text('metric-runs', plan.count);
         text('metric-total', meters(plan.total));
@@ -490,7 +640,7 @@ h3 { font-size: .98rem; }
         text('metric-bend', cm(Math.PI * plan.radius));
         text('metric-radius', cm(plan.radius));
         text('formula', `Длина полукруглой петли = π × шаг ÷ 2. Направление линий — ${direction}.`);
-        canvas.setAttribute('aria-label', `Схема укладки. Шаг ${cm(plan.pitch)}, линий ${plan.count}, направление ${direction}.`);
+        canvas.setAttribute('aria-label', `Схема укладки. Шаг ${cm(plan.pitch)}, линий ${plan.count}, направление ${direction}. Размеры по номерам линий приведены в таблице.`);
         log('Раскладка рассчитана', { shape: spec.shape, runs: plan.count, direction: plan.direction, milliseconds: performance.now() - started });
       } else {
         message = result.reasons.length === 1 ? noPlan[result.reasons[0]]
@@ -529,6 +679,7 @@ h3 { font-size: .98rem; }
   const ink = '#213b5d';
   const hot = '#bc3c2c';
   const diagramBackground = '#f0f6ff';
+  const gapInk = '#196056';
 
   function line(ctx, x1, y1, x2, y2) {
     ctx.beginPath();
@@ -580,6 +731,22 @@ h3 { font-size: .98rem; }
     ctx.stroke();
   }
 
+  function markRuns(ctx, data, scale, cablePoint) {
+    const { plan, measurements } = data;
+    const spacing = plan.pitch * scale;
+    const stagger = spacing >= 30 ? 1 : spacing >= 14 ? 2 : 3;
+    const stride = Math.max(1, Math.ceil(27 / (stagger * spacing)));
+    for (const { number, axis, top, bottom, length } of measurements.lines) {
+      const isLast = number === measurements.lines.length;
+      if (!isLast && (number - 1) % stride !== 0) continue;
+      const band = ((number - 1) / stride) % stagger;
+      const fraction = isLast ? .68 : .34 + Math.floor(band) * .17;
+      const point = cablePoint(axis, top + (bottom - top) * fraction);
+      const tag = spacing >= 91 ? `${number} · ${cm(length)}` : String(number);
+      label(ctx, tag, point.x, point.y, ink, '#e9f2ff');
+    }
+  }
+
   function draw(ctx, width, height, data, { exported = false } = {}) {
     ctx.fillStyle = diagramBackground;
     ctx.fillRect(0, 0, width, height);
@@ -591,7 +758,7 @@ h3 { font-size: .98rem; }
 
     const { spec, room, plan } = data;
     const topSpace = exported ? 112 : 48;
-    const bottomSpace = exported ? 135 : 52;
+    const bottomSpace = exported ? 61 : 52;
     const margin = width < 430 ? 43 : 64;
     const scale = Math.min((width - 2 * margin) / room.width, (height - topSpace - bottomSpace) / room.height);
     if (scale <= 0) return;
@@ -632,6 +799,7 @@ h3 { font-size: .98rem; }
       const lastY = plan.count % 2 ? last.bottom + plan.radius : last.top - plan.radius;
       dot(ctx, cablePoint(first.x, first.top - plan.radius), true);
       dot(ctx, cablePoint(last.x, lastY), false);
+      markRuns(ctx, data, scale, cablePoint);
     }
 
     ctx.strokeStyle = '#8ba1bc';
@@ -667,10 +835,23 @@ h3 { font-size: .98rem; }
         dimension(ctx, { x: cablePoint(a.x, 0).x, y }, { x: cablePoint(b.x, 0).x, y }, shortLabel, { color: hot, lift: 17 });
       }
     }
-    if (exported && plan) drawExportText(ctx, width, height, data);
   }
 
-  function drawExportText(ctx, width, height, { spec, plan }) {
+  function exportLayout(lineCount) {
+    const columns = Math.min(4, Math.max(2, Math.ceil(lineCount / 32)));
+    const rows = Math.ceil(lineCount / columns);
+    const width = columns === 2 ? 1100 : 75 + 465 * columns;
+    const diagramHeight = 620;
+    const headingHeight = 146;
+    const rowHeight = 23;
+    const height = diagramHeight + headingHeight + (rows + 1) * rowHeight + 49;
+    return { columns, rows, width, diagramHeight, headingHeight, rowHeight, height };
+  }
+
+  function drawExportText(ctx, layout, { spec, plan, measurements }) {
+    const { width, height, diagramHeight, headingHeight, columns, rows, rowHeight } = layout;
+    const tableTop = diagramHeight + headingHeight;
+    const margins = 38;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = ink;
@@ -678,14 +859,54 @@ h3 { font-size: .98rem; }
     ctx.fillText('Схема укладки тёплого пола', 38, 48);
     ctx.font = '600 18px "Segoe UI", Arial, sans-serif';
     ctx.fillText(`Шаг ${cm(plan.pitch)}  ·  Линий ${plan.count}  ·  Кабель ${meters(plan.total)}`, 38, 78);
-    ctx.strokeStyle = '#a8bed7';
-    line(ctx, 38, height - 90, width - 38, height - 90);
+
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, diagramHeight, width, height - diagramHeight);
+    ctx.fillStyle = gapInk;
+    ctx.font = '700 17px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('Фактические отступы от стен до оси кабеля', margins, diagramHeight + 29);
     ctx.font = '500 16px "Segoe UI", Arial, sans-serif';
-    ctx.fillText(`Прямые ${meters(plan.straight)}  ·  Петли ${meters(plan.bendLength)}  ·  Одна петля ${cm(Math.PI * plan.radius)}  ·  Радиус ${cm(plan.radius)}`, 38, height - 66);
-    const { left, right, top, bottom, slope } = spec.inset;
-    const slopeLabel = spec.shape === 'angled' ? `, скос ${cm(slope)}` : '';
-    ctx.fillText(`Мин. отступы: слева ${cm(left)}, справа ${cm(right)}, сверху ${cm(top)}, снизу ${cm(bottom)}${slopeLabel}.`, 38, height - 43);
-    ctx.fillText('Начало — светлая точка. Конец — тёмная точка. Размеры указаны по оси кабеля.', 38, height - 20);
+    const walls = measurements.wallGaps.map((gap, index) => `${wallLabels[spec.shape][index]} ${cm(gap)}`);
+    ctx.fillText(walls.join('   ·   '), margins, diagramHeight + 54);
+
+    ctx.fillStyle = ink;
+    ctx.font = '700 17px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('Прямые участки, см', margins, diagramHeight + 92);
+    ctx.font = '500 15px "Segoe UI", Arial, sans-serif';
+    const headings = runLabels[plan.direction];
+    ctx.fillText(headings.reference, margins, diagramHeight + 116);
+
+    const gutter = 18;
+    const tableWidth = (width - 2 * margins - (columns - 1) * gutter) / columns;
+    const positions = [.08, .27, .49, .69, .89].map((fraction) => fraction * tableWidth);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let column = 0; column < columns; column++) {
+      const x = margins + column * (tableWidth + gutter);
+      ctx.fillStyle = '#eaf2fc';
+      ctx.fillRect(x, tableTop, tableWidth, rowHeight);
+      ctx.fillStyle = ink;
+      ctx.font = '700 14px "Segoe UI", Arial, sans-serif';
+      const names = ['№', 'Ось', headings.nearShort, headings.farShort, 'Длина'];
+      names.forEach((value, index) => ctx.fillText(value, x + positions[index], tableTop + rowHeight / 2));
+      const group = measurements.lines.slice(column * rows, (column + 1) * rows);
+      ctx.font = '500 14px "Segoe UI", Arial, sans-serif';
+      group.forEach(({ number, axis, near, far, length }, row) => {
+        const y = tableTop + (row + 1) * rowHeight;
+        if (row % 2 === 0) {
+          ctx.fillStyle = '#f4f8fc';
+          ctx.fillRect(x, y, tableWidth, rowHeight);
+        }
+        ctx.fillStyle = ink;
+        const values = [number, ...[axis, near, far, length].map((value) => num(value * 100))];
+        values.forEach((value, index) => ctx.fillText(value, x + positions[index], y + rowHeight / 2));
+      });
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = ink;
+    ctx.font = '500 15px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(`Радиус петли ${cm(plan.radius)} · Одна петля ${cm(Math.PI * plan.radius)} · Начало — светлая точка, конец — тёмная.`, margins, height - 17);
   }
 
   let currentDiagram;
@@ -713,14 +934,16 @@ h3 { font-size: .98rem; }
     const started = performance.now();
     try {
       const picture = document.createElement('canvas');
-      const width = 1120;
-      const height = 800;
-      picture.width = width * 2;
-      picture.height = height * 2;
+      const layout = exportLayout(state.plan.count);
+      const { width, height, diagramHeight } = layout;
+      const multiplier = Math.min(2, 4096 / Math.max(width, height), Math.sqrt(12000000 / (width * height)));
+      picture.width = Math.floor(width * multiplier);
+      picture.height = Math.floor(height * multiplier);
       const ctx = picture.getContext('2d');
       if (!ctx) throw new Error('CanvasUnavailable');
-      ctx.scale(2, 2);
-      draw(ctx, width, height, state, { exported: true });
+      ctx.scale(picture.width / width, picture.height / height);
+      draw(ctx, width, diagramHeight, state, { exported: true });
+      drawExportText(ctx, layout, state);
       const image = await new Promise((resolve) => picture.toBlob(resolve, 'image/png'));
       if (!image) throw new Error('PngEncodingFailed');
       const url = URL.createObjectURL(image);
