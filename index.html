@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Рассчитайте шаг нагревательного кабеля и сохраните схему укладки тёплого пола.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-t9GdTwmVxiplLhQgQw1uYc15/BDlBx8o6IzwHWZP9h4='; style-src 'sha256-stLpCrbsyxnvZgKTum9nWZUK2eWsMYhqyT4tTnQ6mp4='; img-src data: blob:; base-uri 'none'; form-action 'none'">
+  <title>Тёплый пол · Калькулятор укладки</title>
+  <style>:root {
+  color-scheme: light;
+  font: 16px/1.45 "Segoe UI", Arial, sans-serif;
+  color: #17243b;
+  background: #edf2f8;
+  --ink: #17243b;
+  --muted: #4a5d77;
+  --line: #d7e1ed;
+  --navy: #14365e;
+  --hot: #bb392a;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+.wrap { width: min(100% - 64px, 1360px); margin-inline: auto; }
+.masthead { background: #132945; color: #fff; }
+.brand { display: flex; align-items: center; gap: .75rem; min-height: 62px; font-size: 1.05rem; font-weight: 650; }
+.brand-mark { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; gap: 3px; background: #e85f4e; border-radius: 9px; }
+.brand-mark i { width: 3px; height: 16px; border-radius: 4px; background: white; }
+.brand-mark i:nth-child(2) { height: 21px; }
+.intro { padding: clamp(24px, 4vw, 48px) 0 24px; }
+h1, h2, h3, p, dl, dd { margin: 0; }
+h1 { font-size: clamp(2.15rem, 5vw, 3.45rem); letter-spacing: -.055em; line-height: 1.06; }
+.intro p { color: var(--muted); margin-top: .75rem; font-size: 1.06rem; }
+.workspace { display: grid; grid-template-columns: minmax(295px, 340px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 4px 20px #1a355a08; min-width: 0; }
+.settings, .result { padding: 21px; }
+h2 { font-size: 1.35rem; letter-spacing: -.025em; }
+.settings h2 { margin-bottom: 15px; }
+label { display: block; color: #30445e; font-weight: 600; font-size: .88rem; margin-bottom: 4px; }
+fieldset { margin: 15px 0 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 7px; color: var(--ink); font-size: .94rem; font-weight: 700; }
+.fields, .shape-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.full { grid-column: 1 / -1; }
+.shape-option { display: block; position: relative; margin: 0; }
+.shape-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.shape-option span { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; border: 1px solid var(--line); background: #f9fbfe; border-radius: 8px; cursor: pointer; white-space: nowrap; padding: 5px; }
+.shape-option input:checked + span { background: #eaf3ff; border-color: #487bb6; color: #143e6f; }
+.shape-option input:focus-visible + span { outline: 2px solid #286399; outline-offset: 2px; }
+.shape-icon { display: block; width: 16px; height: 12px; background: currentColor; flex: 0 0 auto; position: relative; }
+.shape-icon::after { content: ""; position: absolute; inset: 2px; background: #f9fbfe; }
+input:checked + span .shape-icon::after { background: #eaf3ff; }
+.shape-icon.angled, .shape-icon.angled::after { clip-path: polygon(0 28%, 48% 28%, 100% 0, 100% 100%, 0 100%); }
+.field { position: relative; }
+.field > span { position: absolute; inset-inline-end: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: .85rem; color: var(--muted); }
+input:not([type=radio]), select {
+  width: 100%; min-width: 0; min-height: 39px; border: 1px solid #cbd8e8; border-radius: 8px;
+  background: #f9fbfe; color: var(--ink); font: inherit; padding: 5px 39px 5px 10px;
+}
+select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, #49617e 50%), linear-gradient(135deg, #49617e 50%, transparent 50%); background-position: calc(100% - 15px) center, calc(100% - 10px) center; background-size: 5px 5px; background-repeat: no-repeat; }
+:is(input, select, button, summary):focus-visible { outline: 2px solid #286399; outline-offset: 2px; }
+input[aria-invalid=true] { border-color: #b13c2e; background: #fff1ed; }
+.hint { color: var(--muted); font-size: .84rem; margin-top: 5px; }
+details { border-top: 1px solid #e4ebf3; margin-top: 15px; padding-top: 10px; }
+summary { cursor: pointer; font-weight: 650; font-size: .88rem; color: #244b76; }
+details .fields { margin-top: 10px; }
+button { font: inherit; font-weight: 650; cursor: pointer; border-radius: 9px; }
+.primary { width: 100%; min-height: 43px; border: 0; background: var(--navy); color: #fff; margin-top: 14px; padding: 7px 12px; }
+.primary:hover { background: #1d497b; }
+.secondary { color: #21456d; border: 1px solid #c8d8e9; background: #f7faff; padding: 6px 12px; min-height: 38px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; font-size: .88rem; }
+.secondary:not(:disabled):hover { background: #e9f2ff; }
+.secondary:disabled { opacity: .53; cursor: default; }
+.secondary svg { width: 17px; height: 17px; }
+.result-head { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 14px; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-bottom: 12px; }
+.metric { min-width: 0; border: 1px solid #e1eaf4; background: #f6f9fd; border-radius: 10px; padding: 8px 11px; }
+.metric span { display: block; font-size: .875rem; line-height: 1.22; color: var(--muted); }
+.metric strong { display: block; font-variant-numeric: tabular-nums; font-size: clamp(1.05rem, 2.45vw, 1.65rem); line-height: 1.2; margin-top: 3px; overflow-wrap: anywhere; }
+.metric.accent { background: #fff1ed; border-color: #f2d5ce; color: #a73223; }
+.metric.accent span { color: #923d31; }
+.blueprint { position: relative; background: #f0f6ff; border: 1px solid #cbdcec; border-radius: 12px; overflow: hidden; }
+canvas { display: block; width: 100%; height: clamp(310px, 32vw, 450px); }
+.diagram-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--muted); padding: 30px; }
+.key { display: flex; gap: 8px 19px; flex-wrap: wrap; padding: 10px 0 3px; color: var(--muted); font-size: .86rem; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.key i { display: inline-block; flex: 0 0 auto; }
+.key-line { width: 18px; height: 3px; border-radius: 2px; background: var(--hot); }
+.key-start, .key-end { width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 2px solid var(--hot); }
+.key-end { background: var(--navy); border-color: var(--navy); }
+.detail { margin-top: 8px; border-top: 1px solid #e1eaf4; padding-top: 10px; }
+h3 { font-size: .98rem; }
+.detail dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; margin: 7px 0; }
+.detail dl div { display: flex; justify-content: space-between; gap: 3px 8px; flex-wrap: wrap; border-bottom: 1px solid #edf2f8; padding-bottom: 4px; }
+.detail dt { font-size: .87rem; color: var(--muted); }
+.detail dd { font-size: .9rem; font-weight: 650; }
+.status, .error { border-radius: 8px; padding: 8px 11px; font-size: .9rem; margin-bottom: 10px; }
+.status { background: #eaf3ff; color: #294c76; }
+.error { background: #fff0ec; color: #963326; }
+.footnote { margin: 16px 0 26px; font-size: .85rem; color: var(--muted); }
+@media (max-width: 850px) {
+  .wrap { width: min(100% - 32px, 730px); }
+  .workspace { grid-template-columns: 1fr; gap: 12px; }
+}
+@media (max-width: 430px) {
+  .wrap { width: calc(100% - 20px); }
+  .settings, .result { padding: 13px; }
+  .brand { min-height: 50px; }
+  .metrics { gap: 5px; }
+  .metric { padding: 8px 6px; }
+  .result-head h2 { font-size: 1.15rem; }
+  .secondary { padding-inline: 8px; }
+}
+</style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span> Тёплый пол</div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <h1>Расчёт тёплого пола</h1>
+      <p>Подберите шаг нагревательного кабеля и сохраните схему укладки с размерами.</p>
+    </div>
+    <div class="workspace">
+      <section class="settings card" aria-labelledby="settings-title">
+        <h2 id="settings-title">Параметры</h2>
+        <form id="settings" novalidate>
+          <label for="cable">Длина нагревательного кабеля</label>
+          <div class="field"><input id="cable" inputmode="decimal" value="48" aria-describedby="cable-help"><span>м</span></div>
+          <p class="hint" id="cable-help">Укажите длину греющей части.</p>
+          <fieldset>
+            <legend>Форма помещения</legend>
+            <div class="shape-options">
+              <label class="shape-option"><input type="radio" name="shape" value="rect" checked><span><i class="shape-icon rectangle" aria-hidden="true"></i>Прямоугольник</span></label>
+              <label class="shape-option"><input type="radio" name="shape" value="angled"><span><i class="shape-icon angled" aria-hidden="true"></i>Со скосом</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Размеры помещения</legend>
+            <div class="fields">
+              <div><label for="width" id="width-label">Ширина</label><div class="field"><input id="width" inputmode="decimal" value="3,2"><span>м</span></div></div>
+              <div id="rect-depth"><label for="depth">Длина</label><div class="field"><input id="depth" inputmode="decimal" value="2,4"><span>м</span></div></div>
+              <div data-angled hidden><label for="left-depth">Глубина слева</label><div class="field"><input id="left-depth" inputmode="decimal" value="2,1"><span>м</span></div></div>
+              <div data-angled hidden><label for="right-depth">Глубина справа</label><div class="field"><input id="right-depth" inputmode="decimal" value="2,7"><span>м</span></div></div>
+              <div data-angled hidden><label for="knee">Верхняя прямая</label><div class="field"><input id="knee" inputmode="decimal" value="1,4"><span>м</span></div></div>
+            </div>
+            <p class="hint" data-angled hidden>Верхнюю прямую измерьте слева до начала скоса.</p>
+          </fieldset>
+          <fieldset>
+            <legend>Минимальные отступы от стен</legend>
+            <div class="fields">
+              <div><label for="in-left">Слева</label><div class="field"><input id="in-left" inputmode="decimal" value="5"><span>см</span></div></div>
+              <div><label for="in-right">Справа</label><div class="field"><input id="in-right" inputmode="decimal" value="5"><span>см</span></div></div>
+              <div><label for="in-top" id="in-top-label">Сверху</label><div class="field"><input id="in-top" inputmode="decimal" value="5"><span>см</span></div></div>
+              <div><label for="in-bottom">Снизу</label><div class="field"><input id="in-bottom" inputmode="decimal" value="5"><span>см</span></div></div>
+              <div data-angled hidden><label for="in-slope">От скоса</label><div class="field"><input id="in-slope" inputmode="decimal" value="5"><span>см</span></div></div>
+            </div>
+          </fieldset>
+          <details id="advanced">
+            <summary>Ограничения кабеля и направление</summary>
+            <div class="fields">
+              <div><label for="min-pitch">Шаг от</label><div class="field"><input id="min-pitch" inputmode="decimal" placeholder="—"><span>см</span></div></div>
+              <div><label for="max-pitch">Шаг до</label><div class="field"><input id="max-pitch" inputmode="decimal" placeholder="—"><span>см</span></div></div>
+              <div class="full"><label for="min-radius">Мин. радиус изгиба</label><div class="field"><input id="min-radius" inputmode="decimal" placeholder="—"><span>см</span></div></div>
+              <div class="full" id="direction-field"><label for="direction">Направление линий</label>
+                <select id="direction"><option value="vertical">Вдоль длины</option><option value="horizontal">Вдоль ширины</option><option value="auto" selected>Автоматически</option></select>
+              </div>
+            </div>
+            <p class="hint">Пределы возьмите из паспорта кабеля. Если указан диаметр изгиба, разделите его на два.</p>
+          </details>
+          <button type="submit" class="primary">Рассчитать схему</button>
+        </form>
+      </section>
+      <section class="result card" aria-labelledby="result-title">
+        <div class="result-head">
+          <h2 id="result-title">Схема укладки</h2>
+          <button type="button" class="secondary" id="export" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/></svg>
+            Скачать PNG
+          </button>
+        </div>
+        <p id="status" class="status" role="status" hidden></p>
+        <p id="error" class="error" role="alert" hidden></p>
+        <div class="metrics" id="metrics" hidden>
+          <div class="metric accent"><span>Шаг по осям</span><strong id="metric-pitch"></strong></div>
+          <div class="metric"><span>Линии</span><strong id="metric-runs"></strong></div>
+          <div class="metric"><span>Длина кабеля</span><strong id="metric-total"></strong></div>
+        </div>
+        <div class="blueprint">
+          <canvas id="diagram" role="img" aria-label="Контур помещения и схема укладки кабеля"></canvas>
+          <div id="diagram-empty" class="diagram-empty" hidden>После расчёта здесь появится раскладка кабеля.</div>
+        </div>
+        <div class="key" id="key" hidden>
+          <span><i class="key-line"></i> Кабель</span><span><i class="key-start"></i> Начало</span><span><i class="key-end"></i> Конец</span>
+        </div>
+        <div class="detail" id="detail" hidden>
+          <h3>Длина кабеля по участкам</h3>
+          <dl>
+            <div><dt>Прямые участки</dt><dd id="metric-straight"></dd></div>
+            <div><dt id="bends-label">Петли</dt><dd id="metric-bends"></dd></div>
+            <div><dt>Одна петля</dt><dd id="metric-bend"></dd></div>
+            <div><dt>Радиус петли</dt><dd id="metric-radius"></dd></div>
+          </dl>
+          <p class="hint" id="formula"></p>
+        </div>
+      </section>
+    </div>
+    <p class="footnote">Для свободной укладки нагревательного кабеля. В полях стоят примерные значения. Перед монтажом сверьте шаг, радиус и отступы с паспортом вашей модели. Нагревательный кабель нельзя укорачивать.</p>
+    <noscript><p class="error">Включите JavaScript в браузере для расчёта и построения схемы.</p></noscript>
+  </main>
+  <script>const FloorGeometry = (() => {
+  const EPS = 1e-8;
+  const MAX_RUNS = 800;
+  const clamp = (value, least, most) => Math.min(most, Math.max(least, value));
+
+  function decimal(raw) {
+    const value = String(raw).trim();
+    return /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(value) ? Number(value.replace(',', '.')) : NaN;
+  }
+
+  function contour(spec) {
+    const { width, leftDepth, rightDepth, knee, shape } = spec;
+    const height = Math.max(leftDepth, rightDepth);
+    const top = [{ x: 0, y: height - leftDepth }];
+    if (shape === 'angled') top.push({ x: knee, y: height - leftDepth });
+    top.push({ x: width, y: height - rightDepth });
+    return { width, height, top, vertices: [...top, { x: width, y: height }, { x: 0, y: height }] };
+  }
+
+  function wall(a, b, offset) {
+    return { a, b, offset, slope: (b.y - a.y) / (b.x - a.x) };
+  }
+
+  function frame(spec, room, direction) {
+    const { left, right, top, slope, bottom } = spec.inset;
+    if (direction === 'horizontal') {
+      return {
+        lowX: top, highX: room.height - bottom, bottom: room.width - right,
+        walls: [wall({ x: 0, y: 0 }, { x: room.height, y: 0 }, left)]
+      };
+    }
+    return {
+      lowX: left, highX: room.width - right, bottom: room.height - bottom,
+      walls: room.top.slice(1).map((b, index) => wall(room.top[index], b, index ? slope : top))
+    };
+  }
+
+  // Find the lowest point of each wall's clearance envelope over a horizontal interval.
+  // The envelope is the wall segment swept by a disk of radius equal to its clearance.
+  function ceilingY(walls, start, end) {
+    let result = -Infinity;
+    for (const { a, b, offset, slope } of walls) {
+      const yAt = (x) => a.y + (x - a.x) * slope;
+      const centerStart = Math.max(a.x, start);
+      const centerEnd = Math.min(b.x, end);
+      if (centerStart <= centerEnd) {
+        result = Math.max(result, yAt(slope > 0 ? centerEnd : centerStart) + offset);
+      }
+      if (!offset) continue;
+
+      const optimum = slope * offset / Math.hypot(1, slope);
+      const leftStart = Math.max(a.x, start - offset);
+      const leftEnd = Math.min(b.x, start);
+      if (leftStart <= leftEnd) {
+        const x = clamp(start + optimum, leftStart, leftEnd);
+        result = Math.max(result, yAt(x) + Math.sqrt(Math.max(0, offset ** 2 - (x - start) ** 2)));
+      }
+      const rightStart = Math.max(a.x, end);
+      const rightEnd = Math.min(b.x, end + offset);
+      if (rightStart <= rightEnd) {
+        const x = clamp(end + optimum, rightStart, rightEnd);
+        result = Math.max(result, yAt(x) + Math.sqrt(Math.max(0, offset ** 2 - (x - end) ** 2)));
+      }
+    }
+    return result;
+  }
+
+  function fit(spec, room, direction) {
+    const band = frame(spec, room, direction);
+    const span = band.highX - band.lowX;
+    if (span <= EPS || ceilingY(band.walls, band.lowX, band.highX) >= band.bottom - EPS) {
+      return { reason: 'walls' };
+    }
+    const bendLength = Math.PI * span / 2;
+    if (spec.cable <= bendLength + EPS) return { reason: 'short' };
+
+    const minimumPitch = Math.max(spec.minPitch ?? 0, 2 * (spec.minRadius ?? 0));
+    const maximumPitch = spec.maxPitch ?? Infinity;
+    const first = Math.max(2, 1 + Math.ceil(span / maximumPitch - EPS));
+    const last = Math.min(MAX_RUNS, minimumPitch ? 1 + Math.floor(span / minimumPitch + EPS) : MAX_RUNS);
+    if (first > last) return { reason: first > MAX_RUNS ? 'limit' : 'pitch' };
+
+    for (let count = first; count <= last; count++) {
+      const pitch = span / (count - 1);
+      const radius = pitch / 2;
+      const bottom = band.bottom - radius;
+      const xAt = (index) => index === count - 1 ? band.highX : band.lowX + index * pitch;
+      const tops = Array(count);
+      const straight = spec.cable - bendLength;
+      const bodyNeeded = straight - pitch;
+      if (bodyNeeded <= EPS) continue;
+
+      // The first and last points extend by one radius. Interior top turns
+      // share a tangent taken from the clearance envelope over their whole span.
+      tops[0] = ceilingY(band.walls, xAt(0), xAt(0)) + radius;
+      for (let index = 1; index < count - 1; index += 2) {
+        const y = ceilingY(band.walls, xAt(index), xAt(index + 1)) + radius;
+        tops[index] = y;
+        tops[index + 1] = y;
+      }
+      if (count % 2 === 0) tops[count - 1] = ceilingY(band.walls, band.highX, band.highX) + radius;
+      const lowestTop = Math.max(...tops);
+      if (lowestTop >= bottom - EPS) continue;
+      const bodyCapacity = tops.reduce((sum, top) => sum + bottom - top, 0);
+      if (bodyNeeded > bodyCapacity + EPS) continue;
+
+      const fill = Math.min(1, bodyNeeded / bodyCapacity);
+      const center = (lowestTop + bottom) / 2;
+      const fittedBottom = center + (bottom - center) * fill;
+      const runs = tops.map((top, index) => ({
+        x: xAt(index),
+        top: center + (top - center) * fill,
+        bottom: fittedBottom
+      }));
+      if (fittedBottom - runs.reduce((value, run) => Math.max(value, run.top), -Infinity) <= EPS) continue;
+      const actualStraight = runs.reduce((sum, run) => sum + run.bottom - run.top, pitch);
+      return {
+        plan: {
+          direction, pitch, radius, count, runs, bendLength, straight: actualStraight,
+          bendCount: count - 1, total: actualStraight + bendLength,
+          coverage: spec.shape === 'rect'
+            ? (fittedBottom - runs[0].top + pitch) / (bottom - tops[0] + pitch)
+            : fill
+        }
+      };
+    }
+    return { reason: last === MAX_RUNS ? 'capacity' : 'constraints' };
+  }
+
+  function solve(spec) {
+    const room = contour(spec);
+    const directions = spec.shape === 'angled' ? ['vertical']
+      : spec.direction === 'auto' ? ['vertical', 'horizontal'] : [spec.direction];
+    const attempts = directions.map((direction) => fit(spec, room, direction));
+    const plans = attempts.flatMap(({ plan }) => plan ? [plan] : []);
+    plans.sort((a, b) => b.coverage - a.coverage || a.count - b.count);
+    return { room, plan: plans[0], reasons: [...new Set(attempts.map(({ reason }) => reason).filter(Boolean))] };
+  }
+
+  function trace(plan, move, line, arc) {
+    const { runs, radius } = plan;
+    const last = runs.length - 1;
+    move(runs[0].x, runs[0].top - radius);
+    runs.forEach((run, index) => {
+      const down = index % 2 === 0;
+      const y = down ? run.bottom : run.top;
+      if (index === last) {
+        line(run.x, y + (down ? radius : -radius));
+        return;
+      }
+      line(run.x, y);
+      arc(run.x + radius, y, radius, Math.PI, down ? 0 : 2 * Math.PI, down);
+    });
+  }
+
+  return { decimal, solve, trace, MAX_RUNS };
+})();
+
+(() => {
+  const byId = (id) => document.getElementById(id);
+  const form = byId('settings');
+  const canvas = byId('diagram');
+  const exportButton = byId('export');
+  const format = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+  const num = (value) => format.format(value);
+  const meters = (value) => `${num(value)} м`;
+  const cm = (value) => `${num(value * 100)} см`;
+  const debug = new URLSearchParams(location.search).get('debug') === '1' || location.hash === '#debug';
+  const log = (event, context) => { if (debug) console.debug('[Тёплый пол]', event, context); };
+  const labels = {
+    cable: 'Длина нагревательного кабеля', width: 'Ширина', depth: 'Длина',
+    'left-depth': 'Глубина слева', 'right-depth': 'Глубина справа', knee: 'Верхняя прямая',
+    'in-left': 'Отступ слева', 'in-right': 'Отступ справа', 'in-top': 'Отступ от верхней стены',
+    'in-bottom': 'Отступ снизу', 'in-slope': 'Отступ от скоса',
+    'min-pitch': 'Минимальный шаг', 'max-pitch': 'Максимальный шаг', 'min-radius': 'Минимальный радиус'
+  };
+  let state;
+  let pending;
+  let exporting = false;
+
+  function shape() {
+    return form.elements.shape.value;
+  }
+
+  function showShape() {
+    const angled = shape() === 'angled';
+    document.querySelectorAll('[data-angled]').forEach((item) => { item.hidden = !angled; });
+    byId('rect-depth').hidden = angled;
+    byId('direction-field').hidden = angled;
+    byId('width-label').textContent = angled ? 'Общая ширина' : 'Ширина';
+    byId('in-top-label').textContent = angled ? 'От верхней прямой' : 'Сверху';
+  }
+
+  class FieldError extends Error {
+    constructor(id, message) {
+      super(message);
+      this.id = id;
+    }
+  }
+
+  function field(id, least, most, optional = false) {
+    const raw = byId(id).value;
+    if (optional && !raw.trim()) return undefined;
+    const number = FloorGeometry.decimal(raw);
+    if (!Number.isFinite(number) || number < least || number > most) {
+      throw new FieldError(id, `${labels[id]}. Введите число от ${num(least)} до ${num(most)}.`);
+    }
+    return number;
+  }
+
+  function readForm() {
+    const angled = shape() === 'angled';
+    const cable = field('cable', .01, 1000);
+    const width = field('width', .01, 100);
+    const leftDepth = field(angled ? 'left-depth' : 'depth', .01, 100);
+    const rightDepth = angled ? field('right-depth', .01, 100) : leftDepth;
+    const knee = angled ? field('knee', .01, 100) : 0;
+    if (angled && knee >= width) throw new FieldError('knee', 'Верхняя прямая должна быть короче общей ширины.');
+    const inset = {
+      left: field('in-left', 0, 10000) / 100, right: field('in-right', 0, 10000) / 100,
+      top: field('in-top', 0, 10000) / 100, bottom: field('in-bottom', 0, 10000) / 100,
+      slope: angled ? field('in-slope', 0, 10000) / 100 : 0
+    };
+    const optionalCm = (id) => {
+      const value = field(id, .01, 10000, true);
+      return value === undefined ? undefined : value / 100;
+    };
+    const minPitch = optionalCm('min-pitch');
+    const maxPitch = optionalCm('max-pitch');
+    const minRadius = optionalCm('min-radius');
+    if (maxPitch !== undefined && maxPitch < (minPitch ?? 0)) {
+      throw new FieldError('max-pitch', 'Максимальный шаг должен быть больше или равен минимальному.');
+    }
+    if (maxPitch !== undefined && maxPitch < 2 * (minRadius ?? 0)) {
+      throw new FieldError('max-pitch', 'Для полукруглой петли максимальный шаг должен быть не меньше двух минимальных радиусов изгиба.');
+    }
+    return { cable, width, leftDepth, rightDepth, knee, shape: shape(), inset,
+      direction: byId('direction').value, minPitch, maxPitch, minRadius };
+  }
+
+  function text(id, value) { byId(id).textContent = value; }
+
+  function setResult(available) {
+    for (const id of ['metrics', 'key', 'detail']) byId(id).hidden = !available;
+    byId('diagram-empty').hidden = available;
+    exportButton.disabled = !available || exporting;
+  }
+
+  const noPlan = {
+    walls: 'С заданными отступами змейка не проходит через всю зону. Проверьте размеры и отступы от стен.',
+    short: 'Кабеля слишком мало для полукруглых разворотов на всю доступную ширину змейки.',
+    pitch: 'На доступной ширине нельзя разместить целое число линий с заданным шагом и радиусом.',
+    limit: `Для заданного максимального шага потребуется больше ${FloorGeometry.MAX_RUNS} линий.`,
+    capacity: `Длина кабеля не помещается змейкой с полукруглыми петлями на всю ширину (до ${FloorGeometry.MAX_RUNS} линий).`,
+    constraints: 'Кабель этой длины не помещается с заданными отступами, шагом и радиусом.'
+  };
+
+  function calculate(submitted = false) {
+    const started = performance.now();
+    clearTimeout(pending);
+    form.querySelectorAll('[aria-invalid]').forEach((input) => input.removeAttribute('aria-invalid'));
+    byId('error').hidden = true;
+    byId('status').hidden = true;
+    let message;
+    let fieldError;
+    let draft;
+    state = undefined;
+    try {
+      const spec = readForm();
+      const result = FloorGeometry.solve(spec);
+      draft = { spec, room: result.room };
+      if (result.plan) {
+        const { plan } = result;
+        const direction = plan.direction === 'vertical' ? 'вдоль длины' : 'вдоль ширины';
+        state = { ...draft, plan };
+        text('metric-pitch', cm(plan.pitch));
+        text('metric-runs', plan.count);
+        text('metric-total', meters(plan.total));
+        text('metric-straight', meters(plan.straight));
+        text('bends-label', `Все петли (${plan.bendCount})`);
+        text('metric-bends', meters(plan.bendLength));
+        text('metric-bend', cm(Math.PI * plan.radius));
+        text('metric-radius', cm(plan.radius));
+        text('formula', `Длина полукруглой петли = π × шаг ÷ 2. Направление линий — ${direction}.`);
+        canvas.setAttribute('aria-label', `Схема укладки. Шаг ${cm(plan.pitch)}, линий ${plan.count}, направление ${direction}.`);
+        log('Раскладка рассчитана', { shape: spec.shape, runs: plan.count, direction: plan.direction, milliseconds: performance.now() - started });
+      } else {
+        message = result.reasons.length === 1 ? noPlan[result.reasons[0]]
+          : 'Ни одно из направлений не даёт раскладку с заданной длиной, отступами и ограничениями.';
+        log('Раскладка не найдена', { reasons: result.reasons, milliseconds: performance.now() - started });
+      }
+    } catch (error) {
+      if (error instanceof FieldError) {
+        fieldError = byId(error.id);
+        fieldError.setAttribute('aria-invalid', 'true');
+        message = error.message;
+      } else {
+        log('Ошибка расчёта', { type: error.name, milliseconds: performance.now() - started });
+        message = 'Не удалось рассчитать схему. Проверьте значения и повторите расчёт.';
+      }
+    }
+    setResult(Boolean(state));
+    if (!state) canvas.setAttribute('aria-label', draft ? 'Контур помещения' : 'Схема пока недоступна');
+    byId('diagram-empty').hidden = Boolean(draft);
+    currentDiagram = state || draft;
+    paint();
+    if (message) {
+      text('error', message);
+      byId('error').hidden = false;
+    }
+    if (submitted && fieldError) {
+      const details = fieldError.closest('details');
+      if (details) details.open = true;
+      fieldError.focus();
+    } else if (submitted) {
+      const resultTitle = byId('result-title');
+      if (resultTitle.getBoundingClientRect().top > innerHeight - 100) resultTitle.scrollIntoView({ block: 'start' });
+    }
+  }
+
+  const ink = '#213b5d';
+  const hot = '#bc3c2c';
+  const diagramBackground = '#f0f6ff';
+
+  function line(ctx, x1, y1, x2, y2) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  function label(ctx, value, x, y, color = ink, background = diagramBackground) {
+    ctx.font = '600 13px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const width = ctx.measureText(value).width;
+    ctx.fillStyle = background;
+    ctx.fillRect(x - width / 2 - 4, y - 9, width + 8, 18);
+    ctx.fillStyle = color;
+    ctx.fillText(value, x, y);
+  }
+
+  function dimension(ctx, a, b, value, { color = ink, lift = 12 } = {}) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = 1;
+    line(ctx, 0, 0, length, 0);
+    const arrow = Math.min(6, length / 3);
+    for (const [x, sign] of [[0, 1], [length, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + sign * arrow, -2.6);
+      ctx.lineTo(x + sign * arrow, 2.6);
+      ctx.fill();
+    }
+    label(ctx, value, length / 2, -lift, color);
+    ctx.restore();
+  }
+
+  function dot(ctx, point, first) {
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 3.8, 0, Math.PI * 2);
+    ctx.fillStyle = first ? '#fff' : ink;
+    ctx.strokeStyle = first ? hot : '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  function draw(ctx, width, height, data, { exported = false } = {}) {
+    ctx.fillStyle = diagramBackground;
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = '#e0ebf9';
+    ctx.lineWidth = 1;
+    for (let x = 14; x < width; x += 16) line(ctx, x, 0, x, height);
+    for (let y = 14; y < height; y += 16) line(ctx, 0, y, width, y);
+    if (!data) return;
+
+    const { spec, room, plan } = data;
+    const topSpace = exported ? 112 : 48;
+    const bottomSpace = exported ? 135 : 52;
+    const margin = width < 430 ? 43 : 64;
+    const scale = Math.min((width - 2 * margin) / room.width, (height - topSpace - bottomSpace) / room.height);
+    if (scale <= 0) return;
+    const left = (width - room.width * scale) / 2;
+    const top = topSpace + (height - topSpace - bottomSpace - room.height * scale) / 2;
+    const right = left + room.width * scale;
+    const bottom = top + room.height * scale;
+    const point = (x, y) => ({ x: left + x * scale, y: top + y * scale });
+    const horizontal = plan?.direction === 'horizontal';
+    const cablePoint = (x, y) => horizontal ? point(y, x) : point(x, y);
+
+    ctx.beginPath();
+    room.vertices.forEach(({ x, y }, index) => {
+      const p = point(x, y);
+      if (index === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = '#fdfeff';
+    ctx.strokeStyle = '#27435f';
+    ctx.lineWidth = 1.8;
+    ctx.fill();
+    ctx.stroke();
+
+    if (plan) {
+      ctx.save();
+      if (horizontal) ctx.transform(0, scale, scale, 0, left, top);
+      else ctx.transform(scale, 0, 0, scale, left, top);
+      ctx.beginPath();
+      FloorGeometry.trace(plan, ctx.moveTo.bind(ctx), ctx.lineTo.bind(ctx), ctx.arc.bind(ctx));
+      ctx.strokeStyle = hot;
+      ctx.lineWidth = Math.min(2.4, Math.max(.6, plan.pitch * scale / 3)) / scale;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+      const first = plan.runs[0];
+      const last = plan.runs.at(-1);
+      const lastY = plan.count % 2 ? last.bottom + plan.radius : last.top - plan.radius;
+      dot(ctx, cablePoint(first.x, first.top - plan.radius), true);
+      dot(ctx, cablePoint(last.x, lastY), false);
+    }
+
+    ctx.strokeStyle = '#8ba1bc';
+    ctx.lineWidth = 1;
+    line(ctx, left, bottom + 3, left, bottom + 39);
+    line(ctx, right, bottom + 3, right, bottom + 39);
+    dimension(ctx, { x: left, y: bottom + 35 }, { x: right, y: bottom + 35 }, meters(spec.width));
+    const leftTop = point(0, room.top[0].y).y;
+    dimension(ctx, { x: left - 17, y: leftTop }, { x: left - 17, y: bottom }, meters(spec.leftDepth), { lift: -12 });
+    if (spec.shape === 'angled') {
+      const knee = point(spec.knee, room.top[1].y);
+      const rightTop = point(room.width, room.top[2].y).y;
+      dimension(ctx, { x: right + 26, y: rightTop }, { x: right + 26, y: bottom }, meters(spec.rightDepth), { lift: 12 });
+      line(ctx, knee.x, knee.y - 2, knee.x, knee.y - 17);
+      dimension(ctx, { x: left, y: leftTop - 14 }, { x: knee.x, y: knee.y - 14 }, meters(spec.knee));
+      const slopeWidth = room.width - spec.knee;
+      const slopeRise = spec.rightDepth - spec.leftDepth;
+      if (slopeWidth * scale >= 67) {
+        dimension(ctx, { x: knee.x, y: knee.y - 14 }, { x: right, y: rightTop - 14 },
+          meters(Math.hypot(slopeWidth, slopeRise)));
+      }
+    }
+    if (plan) {
+      const runIndex = Math.floor((plan.count - 2) / 2);
+      const a = plan.runs[runIndex];
+      const b = plan.runs[runIndex + 1];
+      const shortLabel = cm(plan.pitch);
+      if (horizontal) {
+        const x = right + 12;
+        dimension(ctx, { x, y: cablePoint(a.x, 0).y }, { x, y: cablePoint(b.x, 0).y }, shortLabel);
+      } else {
+        const y = bottom + 9;
+        dimension(ctx, { x: cablePoint(a.x, 0).x, y }, { x: cablePoint(b.x, 0).x, y }, shortLabel, { color: hot, lift: 17 });
+      }
+    }
+    if (exported && plan) drawExportText(ctx, width, height, data);
+  }
+
+  function drawExportText(ctx, width, height, { spec, plan }) {
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = ink;
+    ctx.font = '700 31px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('Схема укладки тёплого пола', 38, 48);
+    ctx.font = '600 18px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(`Шаг ${cm(plan.pitch)}  ·  Линий ${plan.count}  ·  Кабель ${meters(plan.total)}`, 38, 78);
+    ctx.strokeStyle = '#a8bed7';
+    line(ctx, 38, height - 90, width - 38, height - 90);
+    ctx.font = '500 16px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(`Прямые ${meters(plan.straight)}  ·  Петли ${meters(plan.bendLength)}  ·  Одна петля ${cm(Math.PI * plan.radius)}  ·  Радиус ${cm(plan.radius)}`, 38, height - 66);
+    const { left, right, top, bottom, slope } = spec.inset;
+    const slopeLabel = spec.shape === 'angled' ? `, скос ${cm(slope)}` : '';
+    ctx.fillText(`Мин. отступы: слева ${cm(left)}, справа ${cm(right)}, сверху ${cm(top)}, снизу ${cm(bottom)}${slopeLabel}.`, 38, height - 43);
+    ctx.fillText('Начало — светлая точка. Конец — тёмная точка. Размеры указаны по оси кабеля.', 38, height - 20);
+  }
+
+  let currentDiagram;
+  function paint() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    const resolution = Math.min(devicePixelRatio || 1, 3);
+    canvas.width = Math.round(width * resolution);
+    canvas.height = Math.round(height * resolution);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      byId('diagram-empty').hidden = false;
+      text('diagram-empty', 'Схему можно сохранить в PNG. Проверьте поддержку Canvas в браузере.');
+      return;
+    }
+    ctx.scale(resolution, resolution);
+    draw(ctx, width, height, currentDiagram);
+  }
+
+  async function exportPng() {
+    if (!state || exporting) return;
+    exporting = true;
+    exportButton.disabled = true;
+    const started = performance.now();
+    try {
+      const picture = document.createElement('canvas');
+      const width = 1120;
+      const height = 800;
+      picture.width = width * 2;
+      picture.height = height * 2;
+      const ctx = picture.getContext('2d');
+      if (!ctx) throw new Error('CanvasUnavailable');
+      ctx.scale(2, 2);
+      draw(ctx, width, height, state, { exported: true });
+      const image = await new Promise((resolve) => picture.toBlob(resolve, 'image/png'));
+      if (!image) throw new Error('PngEncodingFailed');
+      const url = URL.createObjectURL(image);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'shema-teplogo-pola.png';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      log('PNG сформирован', { bytes: image.size, milliseconds: performance.now() - started });
+    } catch (error) {
+      log('Ошибка экспорта', { type: error.message, milliseconds: performance.now() - started });
+      text('status', 'Не удалось сохранить PNG. Повторите попытку в браузере с поддержкой Canvas.');
+      byId('status').hidden = false;
+    } finally {
+      exporting = false;
+      exportButton.disabled = !state;
+    }
+  }
+
+  form.addEventListener('input', () => {
+    showShape();
+    clearTimeout(pending);
+    exportButton.disabled = true;
+    pending = setTimeout(() => calculate(), 180);
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    calculate(true);
+  });
+  exportButton.addEventListener('click', exportPng);
+  if ('ResizeObserver' in window) new ResizeObserver(paint).observe(canvas);
+  else window.addEventListener('resize', paint);
+  showShape();
+  calculate();
+})();
+</script>
+</body>
+</html>
